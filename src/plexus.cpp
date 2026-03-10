@@ -184,9 +184,8 @@ struct PlexusUniforms {
 // Plexus Operator
 // =============================================================================
 
-struct Plexus : vivid::OperatorBase {
+struct Plexus : vivid::GpuOperatorBase {
     static constexpr const char* kName   = "Plexus";
-    static constexpr VividDomain kDomain = VIVID_DOMAIN_GPU;
     static constexpr bool kTimeDependent = true;
 
     vivid::Param<int>   particle_count     {"particle_count",     80, 8, 256};
@@ -219,12 +218,9 @@ struct Plexus : vivid::OperatorBase {
         out.push_back({"connections", VIVID_PORT_CONTROL_SPREAD, VIVID_PORT_OUTPUT});
     }
 
-    void process(const VividProcessContext* ctx) override {
-        VividGpuState* gpu = vivid_gpu(ctx);
-        if (!gpu) return;
-
+    void process_gpu(const VividGpuContext* ctx) override {
         if (!line_pipeline_) {
-            if (!lazy_init(gpu)) {
+            if (!lazy_init(ctx)) {
                 std::fprintf(stderr, "[plexus] lazy_init FAILED\n");
                 return;
             }
@@ -354,7 +350,7 @@ struct Plexus : vivid::OperatorBase {
 
         // --- Rebuild storage buffers if point count changed ---
         if (static_cast<uint32_t>(count) != current_point_count_) {
-            rebuild_storage(gpu, static_cast<uint32_t>(count));
+            rebuild_storage(ctx, static_cast<uint32_t>(count));
         }
 
         // --- Rebuild line buffer if needed (grow only) ---
@@ -365,38 +361,38 @@ struct Plexus : vivid::OperatorBase {
             uint32_t max_lines = static_cast<uint32_t>(count) * (static_cast<uint32_t>(count) - 1) / 2;
             uint32_t max_bytes = max_lines * sizeof(LineInstanceData);
             if (max_bytes < 16) max_bytes = 16;
-            rebuild_line_buffer(gpu, max_bytes);
+            rebuild_line_buffer(ctx, max_bytes);
         }
 
         // --- Upload data ---
         if (point_buf_) {
-            wgpuQueueWriteBuffer(gpu->queue, point_buf_, 0,
+            wgpuQueueWriteBuffer(ctx->queue, point_buf_, 0,
                                  point_data.data(),
                                  static_cast<uint32_t>(count) * sizeof(PointInstanceData));
         }
         if (line_buf_ && line_count > 0) {
-            wgpuQueueWriteBuffer(gpu->queue, line_buf_, 0,
+            wgpuQueueWriteBuffer(ctx->queue, line_buf_, 0,
                                  line_data.data(),
                                  line_count * sizeof(LineInstanceData));
         }
 
         // --- Update uniforms ---
         PlexusUniforms u{};
-        u.resolution[0] = static_cast<float>(gpu->output_width);
-        u.resolution[1] = static_cast<float>(gpu->output_height);
+        u.resolution[0] = static_cast<float>(ctx->output_width);
+        u.resolution[1] = static_cast<float>(ctx->output_height);
         u.point_size = point_size.value;
         u.line_thickness = line_thickness.value;
         u.color_r = color_r.value;
         u.color_g = color_g.value;
         u.color_b = color_b.value;
 
-        wgpuQueueWriteBuffer(gpu->queue, uniform_buf_, 0, &u, sizeof(u));
+        wgpuQueueWriteBuffer(ctx->queue, uniform_buf_, 0, &u, sizeof(u));
 
         // --- Render pass: lines first (clear), then points (load) ---
-        if (!gpu->output_texture_view) return;
+        if (!ctx->output_texture_view) return;
 
         WGPURenderPassColorAttachment color_att{};
-        color_att.view = gpu->output_texture_view;
+        color_att.view = ctx->output_texture_view;
         color_att.depthSlice = WGPU_DEPTH_SLICE_UNDEFINED;
         color_att.resolveTarget = nullptr;
         color_att.loadOp  = WGPULoadOp_Clear;
@@ -409,7 +405,7 @@ struct Plexus : vivid::OperatorBase {
         rp_desc.colorAttachments = &color_att;
 
         WGPURenderPassEncoder pass = wgpuCommandEncoderBeginRenderPass(
-            gpu->command_encoder, &rp_desc);
+            ctx->command_encoder, &rp_desc);
 
         // Draw lines
         if (line_count > 0 && storage_bind_group_) {
@@ -491,7 +487,7 @@ private:
         }
     }
 
-    void rebuild_storage(VividGpuState* gpu, uint32_t count) {
+    void rebuild_storage(const VividGpuContext* ctx, uint32_t count) {
         vivid::gpu::release(point_buf_);
         vivid::gpu::release(storage_bind_group_);
         current_point_count_ = count;
@@ -503,21 +499,21 @@ private:
         buf_desc.label = vivid_sv("Plexus Points");
         buf_desc.size  = point_size;
         buf_desc.usage = WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst;
-        point_buf_ = wgpuDeviceCreateBuffer(gpu->device, &buf_desc);
+        point_buf_ = wgpuDeviceCreateBuffer(ctx->device, &buf_desc);
 
         // Ensure line buffer exists
         if (!line_buf_) {
             uint32_t max_lines = count * (count - 1) / 2;
             uint32_t line_bytes = max_lines * sizeof(LineInstanceData);
             if (line_bytes < 16) line_bytes = 16;
-            rebuild_line_buffer(gpu, line_bytes);
+            rebuild_line_buffer(ctx, line_bytes);
             return;  // rebuild_line_buffer creates the bind group
         }
 
-        recreate_storage_bind_group(gpu);
+        recreate_storage_bind_group(ctx);
     }
 
-    void rebuild_line_buffer(VividGpuState* gpu, uint32_t size_bytes) {
+    void rebuild_line_buffer(const VividGpuContext* ctx, uint32_t size_bytes) {
         vivid::gpu::release(line_buf_);
         vivid::gpu::release(storage_bind_group_);
         current_line_buf_size_ = size_bytes;
@@ -526,12 +522,12 @@ private:
         buf_desc.label = vivid_sv("Plexus Lines");
         buf_desc.size  = size_bytes;
         buf_desc.usage = WGPUBufferUsage_Storage | WGPUBufferUsage_CopyDst;
-        line_buf_ = wgpuDeviceCreateBuffer(gpu->device, &buf_desc);
+        line_buf_ = wgpuDeviceCreateBuffer(ctx->device, &buf_desc);
 
-        recreate_storage_bind_group(gpu);
+        recreate_storage_bind_group(ctx);
     }
 
-    void recreate_storage_bind_group(VividGpuState* gpu) {
+    void recreate_storage_bind_group(const VividGpuContext* ctx) {
         vivid::gpu::release(storage_bind_group_);
         if (!point_buf_ || !line_buf_) return;
 
@@ -550,10 +546,10 @@ private:
         bg_desc.layout     = bind_layout1_;
         bg_desc.entryCount = 2;
         bg_desc.entries    = entries;
-        storage_bind_group_ = wgpuDeviceCreateBindGroup(gpu->device, &bg_desc);
+        storage_bind_group_ = wgpuDeviceCreateBindGroup(ctx->device, &bg_desc);
     }
 
-    bool lazy_init(VividGpuState* gpu) {
+    bool lazy_init(const VividGpuContext* ctx) {
         // Build shader module manually (no fullscreen vertex preamble)
         std::string wgsl = std::string(vivid::gpu::WGSL_CONSTANTS) + kPlexusShader;
 
@@ -564,10 +560,10 @@ private:
         WGPUShaderModuleDescriptor sm_desc{};
         sm_desc.nextInChain = &wgsl_src.chain;
         sm_desc.label = vivid_sv("Plexus Shader");
-        shader_ = wgpuDeviceCreateShaderModule(gpu->device, &sm_desc);
+        shader_ = wgpuDeviceCreateShaderModule(ctx->device, &sm_desc);
         if (!shader_) return false;
 
-        uniform_buf_ = vivid::gpu::create_uniform_buffer(gpu->device, sizeof(PlexusUniforms), "Plexus Uniforms");
+        uniform_buf_ = vivid::gpu::create_uniform_buffer(ctx->device, sizeof(PlexusUniforms), "Plexus Uniforms");
 
         // --- Bind group layout 0: uniforms ---
         WGPUBindGroupLayoutEntry bg0_entry{};
@@ -580,7 +576,7 @@ private:
         bg0_layout_desc.label = vivid_sv("Plexus BGL0");
         bg0_layout_desc.entryCount = 1;
         bg0_layout_desc.entries = &bg0_entry;
-        bind_layout0_ = wgpuDeviceCreateBindGroupLayout(gpu->device, &bg0_layout_desc);
+        bind_layout0_ = wgpuDeviceCreateBindGroupLayout(ctx->device, &bg0_layout_desc);
 
         // Create uniform bind group (static — uniform buffer never changes)
         WGPUBindGroupEntry bg0_bind_entry{};
@@ -594,7 +590,7 @@ private:
         bg0_desc.layout = bind_layout0_;
         bg0_desc.entryCount = 1;
         bg0_desc.entries = &bg0_bind_entry;
-        uniform_bind_group_ = wgpuDeviceCreateBindGroup(gpu->device, &bg0_desc);
+        uniform_bind_group_ = wgpuDeviceCreateBindGroup(ctx->device, &bg0_desc);
 
         // --- Bind group layout 1: two storage buffers (points + lines) ---
         WGPUBindGroupLayoutEntry bg1_entries[2]{};
@@ -612,7 +608,7 @@ private:
         bg1_layout_desc.label = vivid_sv("Plexus BGL1");
         bg1_layout_desc.entryCount = 2;
         bg1_layout_desc.entries = bg1_entries;
-        bind_layout1_ = wgpuDeviceCreateBindGroupLayout(gpu->device, &bg1_layout_desc);
+        bind_layout1_ = wgpuDeviceCreateBindGroupLayout(ctx->device, &bg1_layout_desc);
 
         // --- Pipeline layout ---
         WGPUBindGroupLayout layouts[2] = { bind_layout0_, bind_layout1_ };
@@ -620,7 +616,7 @@ private:
         pl_desc.label = vivid_sv("Plexus Pipeline Layout");
         pl_desc.bindGroupLayoutCount = 2;
         pl_desc.bindGroupLayouts = layouts;
-        pipe_layout_ = wgpuDeviceCreatePipelineLayout(gpu->device, &pl_desc);
+        pipe_layout_ = wgpuDeviceCreatePipelineLayout(ctx->device, &pl_desc);
 
         // --- Alpha blending (premultiplied) ---
         WGPUBlendState blend{};
@@ -632,7 +628,7 @@ private:
         blend.alpha.operation = WGPUBlendOperation_Add;
 
         WGPUColorTargetState color_target{};
-        color_target.format = gpu->output_format;
+        color_target.format = ctx->output_format;
         color_target.blend = &blend;
         color_target.writeMask = WGPUColorWriteMask_All;
 
@@ -657,7 +653,7 @@ private:
             rp_desc.multisample.mask = 0xFFFFFFFF;
             rp_desc.fragment = &fragment;
 
-            line_pipeline_ = wgpuDeviceCreateRenderPipeline(gpu->device, &rp_desc);
+            line_pipeline_ = wgpuDeviceCreateRenderPipeline(ctx->device, &rp_desc);
             if (!line_pipeline_) return false;
         }
 
@@ -682,12 +678,12 @@ private:
             rp_desc.multisample.mask = 0xFFFFFFFF;
             rp_desc.fragment = &fragment;
 
-            point_pipeline_ = wgpuDeviceCreateRenderPipeline(gpu->device, &rp_desc);
+            point_pipeline_ = wgpuDeviceCreateRenderPipeline(ctx->device, &rp_desc);
             if (!point_pipeline_) return false;
         }
 
         // Initial storage buffers (1 point, minimum line buffer)
-        rebuild_storage(gpu, 1);
+        rebuild_storage(ctx, 1);
 
         return true;
     }

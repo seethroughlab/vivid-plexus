@@ -30,9 +30,8 @@ static float quantize_pentatonic(float semitones, float base_note) {
     return base_note + octave * 12.0f + best;
 }
 
-struct PlexusSynth : vivid::OperatorBase {
+struct PlexusSynth : vivid::AudioOperatorBase {
     static constexpr const char* kName   = "PlexusSynth";
-    static constexpr VividDomain kDomain = VIVID_DOMAIN_AUDIO;
     static constexpr bool kTimeDependent = true;
 
     vivid::Param<float> volume    {"volume",     0.3f, 0.0f, 1.0f};
@@ -69,12 +68,9 @@ struct PlexusSynth : vivid::OperatorBase {
         out.push_back({"output",      VIVID_PORT_AUDIO_FLOAT,    VIVID_PORT_OUTPUT});
     }
 
-    void process(const VividProcessContext* ctx) override {
-        auto* audio = vivid_audio(ctx);
-        if (!audio) return;
-
-        float* out = audio->output_buffers[0];
-        double sr = static_cast<double>(audio->sample_rate);
+    void process_audio(const VividAudioContext* ctx) override {
+        float* out = ctx->output_buffers[0];
+        double sr = static_cast<double>(ctx->sample_rate);
         float vol = volume.value;
         int wave = waveform.int_value();
         // Map waveform choice: 0=sine, 1=triangle (type 3 in audio_dsp)
@@ -138,7 +134,7 @@ struct PlexusSynth : vivid::OperatorBase {
                      ? 1.0f / std::sqrt(static_cast<float>(active_count_))
                      : 0.0f;
 
-        for (uint32_t s = 0; s < audio->buffer_size; ++s) {
+        for (uint32_t s = 0; s < ctx->buffer_size; ++s) {
             float mix = 0.0f;
 
             for (int i = 0; i < active_count_; ++i) {
