@@ -63,9 +63,9 @@ struct PlexusSynth : vivid::AudioOperatorBase {
     }
 
     void collect_ports(std::vector<VividPortDescriptor>& out) override {
-        out.push_back({"positions",   VIVID_PORT_CONTROL_SPREAD, VIVID_PORT_INPUT});
-        out.push_back({"connections", VIVID_PORT_CONTROL_SPREAD, VIVID_PORT_INPUT});
-        out.push_back({"output",      VIVID_PORT_AUDIO_FLOAT,    VIVID_PORT_OUTPUT});
+        out.push_back({"positions",   VIVID_PORT_SPREAD, VIVID_PORT_INPUT});
+        out.push_back({"connections", VIVID_PORT_SPREAD, VIVID_PORT_INPUT});
+        out.push_back({"output",      VIVID_PORT_AUDIO,    VIVID_PORT_OUTPUT});
     }
 
     void process_audio(const VividAudioContext* ctx) override {
