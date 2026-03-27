@@ -184,7 +184,7 @@ struct PlexusUniforms {
 // Plexus Operator
 // =============================================================================
 
-struct Plexus : vivid::GpuOperatorBase {
+struct Plexus : vivid::OperatorBase, vivid::GpuProcessable {
     static constexpr const char* kName   = "Plexus";
     static constexpr bool kTimeDependent = true;
 

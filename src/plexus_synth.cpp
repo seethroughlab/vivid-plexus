@@ -30,7 +30,7 @@ static float quantize_pentatonic(float semitones, float base_note) {
     return base_note + octave * 12.0f + best;
 }
 
-struct PlexusSynth : vivid::AudioOperatorBase {
+struct PlexusSynth : vivid::OperatorBase, vivid::AudioProcessable {
     static constexpr const char* kName   = "PlexusSynth";
     static constexpr bool kTimeDependent = true;
 
