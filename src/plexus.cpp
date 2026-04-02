@@ -184,6 +184,19 @@ struct PlexusUniforms {
 // Plexus Operator
 // =============================================================================
 
+/**
+ * @brief Generates a point-and-line plexus field as a GPU texture plus spread data.
+ *
+ * Plexus simulates moving particles, draws connective lines between nearby particles, and
+ * exposes the positions and connection strengths so other operators can react to the same field.
+ *
+ * @param particle_count Number of moving particles in the plexus field.
+ * @param speed Particle simulation speed.
+ * @param connection_distance Maximum distance for drawing links between particles.
+ * @param point_size Screen-space size of rendered particles.
+ * @param line_thickness Thickness of rendered connections.
+ * @param boundary Wrap or bounce behavior at the viewport edge.
+ */
 struct Plexus : vivid::OperatorBase, vivid::GpuProcessable {
     static constexpr const char* kName   = "Plexus";
     static constexpr bool kTimeDependent = true;

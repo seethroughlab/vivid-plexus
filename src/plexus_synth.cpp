@@ -30,6 +30,19 @@ static float quantize_pentatonic(float semitones, float base_note) {
     return base_note + octave * 12.0f + best;
 }
 
+/**
+ * @brief Sonifies plexus particle motion into a polyphonic pentatonic texture.
+ *
+ * PlexusSynth reads the positions and connection strengths emitted by Plexus, maps particle
+ * height into pitch, and turns connection energy into smoothly enveloped oscillator voices.
+ *
+ * @param volume Overall output level.
+ * @param base_note Lowest note used by the pentatonic mapping.
+ * @param note_range Range in semitones covered by the particle field.
+ * @param waveform Oscillator waveform used for each generated voice.
+ * @param attack Attack time for per-voice amplitude smoothing.
+ * @param release Release time for per-voice amplitude smoothing.
+ */
 struct PlexusSynth : vivid::OperatorBase, vivid::AudioProcessable {
     static constexpr const char* kName   = "PlexusSynth";
     static constexpr bool kTimeDependent = true;

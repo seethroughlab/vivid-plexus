@@ -1,21 +1,27 @@
 # vivid-plexus
 
-`vivid-plexus` is a Vivid package library that provides:
-
-- `Plexus` (GPU)
-- `PlexusSynth` (audio)
+`vivid-plexus` is a small hybrid package that pairs a GPU plexus visual with an audio synthesizer driven by the same particle field.
 
 ## Preview
 
 ![vivid-plexus preview](docs/images/preview.png)
 
-## Contents
+## Package docs model
 
-- `src/plexus.cpp`
-- `src/plexus_synth.cpp`
-- `graphs/plexus_demo.json`
-- `tests/test_package_manifest.cpp`
-- `vivid-package.json`
+- this `README.md` is the package overview used by the central Vivid docs site
+- operator reference pages are generated from source doc block comments in `src/`
+- `graphs/plexus_demo.json` is the active smoke and example graph
+
+## Operators
+
+- `Plexus` — renders a connected particle field and exposes positions plus connection strengths
+- `PlexusSynth` — turns the same field into a pentatonic audio texture
+
+## Install
+
+```bash
+./build/vivid install https://github.com/seethroughlab/vivid-plexus.git
+```
 
 ## Local development
 
@@ -26,14 +32,11 @@ From vivid-core:
 ./build/vivid rebuild vivid-plexus
 ```
 
-## CI smoke coverage
+## Validation
 
-The package CI workflow:
-
-1. Clones and builds vivid-core (`test_demo_graphs` + core operators).
-2. Builds package operators and package tests.
-3. Runs package tests.
-4. Runs graph smoke tests against this package's `graphs/` directory.
+1. Build package operators and package tests.
+2. Validate the link/rebuild cycle from vivid-core.
+3. Run `test_demo_graphs` against this package's `graphs/` directory.
 
 ## License
 

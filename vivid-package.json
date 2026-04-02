@@ -5,7 +5,18 @@
   "description": "Plexus GPU + audio package library for Vivid",
   "author": "seethroughlab",
   "category": "hybrid",
-  "tags": ["gpu", "audio", "visualizer"],
+  "tags": [
+    "gpu",
+    "audio",
+    "visualizer"
+  ],
   "build": "cmake",
-  "operators": ["plexus", "plexus_synth"]
+  "operators": [
+    "plexus",
+    "plexus_synth"
+  ],
+  "site_docs": {
+    "overview": "README.md",
+    "preview_image": "docs/images/preview.png"
+  }
 }
