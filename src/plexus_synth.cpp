@@ -1,5 +1,4 @@
 #include "operator_api/operator.h"
-#include "operator_api/audio_operator.h"
 #include "operator_api/audio_dsp.h"
 #include <cmath>
 #include <algorithm>
@@ -76,9 +75,9 @@ struct PlexusSynth : vivid::OperatorBase, vivid::AudioProcessable {
     }
 
     void collect_ports(std::vector<VividPortDescriptor>& out) override {
-        out.push_back({"positions",   VIVID_PORT_SPREAD, VIVID_PORT_INPUT});
-        out.push_back({"connections", VIVID_PORT_SPREAD, VIVID_PORT_INPUT});
-        out.push_back({"output",      VIVID_PORT_AUDIO,    VIVID_PORT_OUTPUT});
+        out.push_back({"positions",   VIVID_PORT_LANE_ARRAY, VIVID_PORT_INPUT});
+        out.push_back({"connections", VIVID_PORT_LANE_ARRAY, VIVID_PORT_INPUT});
+        out.push_back({"output",      VIVID_PORT_AUDIO_BUFFER,    VIVID_PORT_OUTPUT});
     }
 
     void process_audio(const VividAudioContext* ctx) override {

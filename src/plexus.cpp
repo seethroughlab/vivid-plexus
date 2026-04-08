@@ -225,10 +225,10 @@ struct Plexus : vivid::OperatorBase, vivid::GpuProcessable {
     }
 
     void collect_ports(std::vector<VividPortDescriptor>& out) override {
-        out.push_back({"reactivity",  VIVID_PORT_SPREAD, VIVID_PORT_INPUT});
+        out.push_back({"reactivity",  VIVID_PORT_LANE_ARRAY, VIVID_PORT_INPUT});
         out.push_back({"texture",     VIVID_PORT_TEXTURE,    VIVID_PORT_OUTPUT});
-        out.push_back({"positions",   VIVID_PORT_SPREAD, VIVID_PORT_OUTPUT});
-        out.push_back({"connections", VIVID_PORT_SPREAD, VIVID_PORT_OUTPUT});
+        out.push_back({"positions",   VIVID_PORT_LANE_ARRAY, VIVID_PORT_OUTPUT});
+        out.push_back({"connections", VIVID_PORT_LANE_ARRAY, VIVID_PORT_OUTPUT});
     }
 
     void process_gpu(const VividGpuContext* ctx) override {
