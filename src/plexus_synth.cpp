@@ -75,8 +75,8 @@ struct PlexusSynth : vivid::OperatorBase, vivid::AudioProcessable {
     }
 
     void collect_ports(std::vector<VividPortDescriptor>& out) override {
-        out.push_back({"positions",   VIVID_PORT_LANE_ARRAY, VIVID_PORT_INPUT});
-        out.push_back({"connections", VIVID_PORT_LANE_ARRAY, VIVID_PORT_INPUT});
+        out.push_back({.name="positions",   .type=VIVID_PORT_SCALAR, .direction=VIVID_PORT_INPUT, .multiplicity=VIVID_MULTIPLICITY_MANY});
+        out.push_back({.name="connections", .type=VIVID_PORT_SCALAR, .direction=VIVID_PORT_INPUT, .multiplicity=VIVID_MULTIPLICITY_MANY});
         out.push_back({"output",      VIVID_PORT_AUDIO_BUFFER,    VIVID_PORT_OUTPUT});
     }
 
@@ -98,14 +98,14 @@ struct PlexusSynth : vivid::OperatorBase, vivid::AudioProcessable {
         const float* conn_data = nullptr;
         uint32_t conn_len = 0;
 
-        if (ctx->input_spreads) {
-            if (ctx->input_spreads[0].length > 0) {
-                pos_data = ctx->input_spreads[0].data;
-                pos_len  = ctx->input_spreads[0].length;
+        if (ctx->values) {
+            if (vivid_value_count(&ctx->values[0]) > 0) {
+                pos_data = vivid_value_floats(&ctx->values[0]);
+                pos_len  = vivid_value_count(&ctx->values[0]);
             }
-            if (ctx->input_spreads[1].length > 0) {
-                conn_data = ctx->input_spreads[1].data;
-                conn_len  = ctx->input_spreads[1].length;
+            if (vivid_value_count(&ctx->values[1]) > 0) {
+                conn_data = vivid_value_floats(&ctx->values[1]);
+                conn_len  = vivid_value_count(&ctx->values[1]);
             }
         }
 

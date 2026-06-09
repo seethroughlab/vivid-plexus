@@ -225,10 +225,10 @@ struct Plexus : vivid::OperatorBase, vivid::GpuProcessable {
     }
 
     void collect_ports(std::vector<VividPortDescriptor>& out) override {
-        out.push_back({"reactivity",  VIVID_PORT_LANE_ARRAY, VIVID_PORT_INPUT});
+        out.push_back({.name="reactivity",  .type=VIVID_PORT_SCALAR,  .direction=VIVID_PORT_INPUT,  .multiplicity=VIVID_MULTIPLICITY_MANY});
         out.push_back({"texture",     VIVID_PORT_TEXTURE,    VIVID_PORT_OUTPUT});
-        out.push_back({"positions",   VIVID_PORT_LANE_ARRAY, VIVID_PORT_OUTPUT});
-        out.push_back({"connections", VIVID_PORT_LANE_ARRAY, VIVID_PORT_OUTPUT});
+        out.push_back({.name="positions",   .type=VIVID_PORT_SCALAR,  .direction=VIVID_PORT_OUTPUT, .multiplicity=VIVID_MULTIPLICITY_MANY});
+        out.push_back({.name="connections", .type=VIVID_PORT_SCALAR,  .direction=VIVID_PORT_OUTPUT, .multiplicity=VIVID_MULTIPLICITY_MANY});
     }
 
     void process_gpu(const VividGpuContext* ctx) override {
@@ -247,12 +247,12 @@ struct Plexus : vivid::OperatorBase, vivid::GpuProcessable {
             resize_particles(count);
         }
 
-        // Read optional reactivity spread (input port 0)
+        // Read optional reactivity many-value input (input port 0)
         const float* reactivity_data = nullptr;
         uint32_t reactivity_len = 0;
-        if (ctx->input_spreads && ctx->input_spreads[0].length > 0) {
-            reactivity_len = ctx->input_spreads[0].length;
-            reactivity_data = ctx->input_spreads[0].data;
+        if (ctx->values && vivid_value_count(&ctx->values[0]) > 0) {
+            reactivity_len = vivid_value_count(&ctx->values[0]);
+            reactivity_data = vivid_value_floats(&ctx->values[0]);
         }
 
         // --- CPU simulation ---
@@ -332,17 +332,17 @@ struct Plexus : vivid::OperatorBase, vivid::GpuProcessable {
 
         uint32_t line_count = static_cast<uint32_t>(line_data.size());
 
-        // --- Write output spreads: positions and connection counts ---
-        if (ctx->output_spreads) {
-            // positions spread (output port 1): [x0, y0, x1, y1, ...]
-            auto& pos_out = ctx->output_spreads[1];
+        // --- Write many-value outputs: positions and connection counts ---
+        if (ctx->value_outputs) {
+            // positions (output port 1): [x0, y0, x1, y1, ...]
             uint32_t pos_len = static_cast<uint32_t>(count) * 2;
-            if (pos_len > pos_out.capacity) pos_len = pos_out.capacity;
-            for (uint32_t i = 0; i < pos_len / 2; ++i) {
-                pos_out.data[i * 2]     = particles_[i].x;
-                pos_out.data[i * 2 + 1] = particles_[i].y;
+            if (float* pos_buf = vivid_value_output_floats(&ctx->value_outputs[1], pos_len)) {
+                for (uint32_t i = 0; i < pos_len / 2; ++i) {
+                    pos_buf[i * 2]     = particles_[i].x;
+                    pos_buf[i * 2 + 1] = particles_[i].y;
+                }
+                vivid_value_output_commit(&ctx->value_outputs[1], pos_len);
             }
-            pos_out.length = pos_len;
 
             // Find max connections for normalization
             int max_conn = 1;
@@ -350,15 +350,15 @@ struct Plexus : vivid::OperatorBase, vivid::GpuProcessable {
                 if (conn_counts[i] > max_conn) max_conn = conn_counts[i];
             }
 
-            // connections spread (output port 2): normalized 0–1
-            auto& conn_out = ctx->output_spreads[2];
+            // connections (output port 2): normalized 0–1
             uint32_t conn_len = static_cast<uint32_t>(count);
-            if (conn_len > conn_out.capacity) conn_len = conn_out.capacity;
             float inv_max = 1.0f / static_cast<float>(max_conn);
-            for (uint32_t i = 0; i < conn_len; ++i) {
-                conn_out.data[i] = static_cast<float>(conn_counts[i]) * inv_max;
+            if (float* conn_buf = vivid_value_output_floats(&ctx->value_outputs[2], conn_len)) {
+                for (uint32_t i = 0; i < conn_len; ++i) {
+                    conn_buf[i] = static_cast<float>(conn_counts[i]) * inv_max;
+                }
+                vivid_value_output_commit(&ctx->value_outputs[2], conn_len);
             }
-            conn_out.length = conn_len;
         }
 
         // --- Rebuild storage buffers if point count changed ---
